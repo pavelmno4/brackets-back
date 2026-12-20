@@ -3,6 +3,7 @@ package ru.pkozlov.brackets.participant.routing
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
+import io.ktor.server.plugins.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -10,13 +11,13 @@ import org.koin.ktor.ext.inject
 import ru.pkozlov.brackets.app.dto.AgeCategory
 import ru.pkozlov.brackets.app.dto.WeightCategory
 import ru.pkozlov.brackets.app.enumeration.Gender
+import ru.pkozlov.brackets.app.plugins.uuid
 import ru.pkozlov.brackets.competition.service.CompetitionService
 import ru.pkozlov.brackets.participant.dto.CreateParticipantDto
 import ru.pkozlov.brackets.participant.dto.ParticipantDto
 import ru.pkozlov.brackets.participant.dto.PatchParticipantDto
 import ru.pkozlov.brackets.participant.dto.criteria.*
 import ru.pkozlov.brackets.participant.service.ParticipantService
-import java.util.*
 
 fun Application.participantRoutes() {
     val competitionService: CompetitionService by inject()
@@ -25,111 +26,46 @@ fun Application.participantRoutes() {
     routing {
         route("/competitions/{competitionId}/participants") {
             get {
-                try {
-                    val competitionId: UUID = call.parameters["competitionId"]
-                        ?.run(UUID::fromString)
-                        ?: run { call.respond(HttpStatusCode.BadRequest); return@get }
-
-                    val criteria: Set<Criteria<*>> = setOfNotNull(
-                        call.request.queryParameters["gender"]?.run(Gender::valueOf)?.run(::GenderCriteria),
-                        call.request.queryParameters["ageCategory"]?.run(::AgeCategory)?.run(::AgeCategoryCriteria),
-                        call.request.queryParameters["weightCategory"]?.run(::WeightCategory)?.run(::WeightCategoryCriteria),
-                        call.request.queryParameters["team"]?.run(::TeamCriteria),
-                    )
-
-                    participantService.findAllByCriteria(competitionId, criteria)
-                        .let { participants -> call.respond(participants) }
-
-                } catch (exc: IllegalArgumentException) {
-                    call.respond(HttpStatusCode.BadRequest)
-                }
+                val id = call.uuid("competitionId")
+                competitionService.findById(id) ?: throw NotFoundException()
+                val query = call.request.queryParameters
+                val criteria = setOfNotNull(
+                    query["gender"]?.let { value ->
+                        GenderCriteria(Gender.entries.find { it.name == value } ?: throw BadRequestException("Invalid gender"))
+                    },
+                    query["ageCategory"]?.let { AgeCategoryCriteria(AgeCategory(it)) },
+                    query["weightCategory"]?.let { WeightCategoryCriteria(WeightCategory(it)) },
+                    query["team"]?.let(::TeamCriteria)
+                )
+                call.respond(participantService.findAllByCriteria(id, criteria))
             }
 
             post {
-                try {
-                    val competitionId: UUID = call.parameters["competitionId"]
-                        ?.run(UUID::fromString)
-                        ?: run { call.respond(HttpStatusCode.BadRequest); return@post }
-
-                    if (competitionService.isPassed(competitionId)) {
-                        call.respond(HttpStatusCode.Forbidden); return@post
-                    }
-
-                    val participant: CreateParticipantDto = call.receive<CreateParticipantDto>()
-
-                    participantService.create(competitionId, participant)
-                        .let { createdParticipant -> call.respond(createdParticipant) }
-
-                } catch (exc: IllegalArgumentException) {
-                    call.respond(HttpStatusCode.BadRequest)
-                }
+                val id = call.uuid("competitionId")
+                if (competitionService.isPassed(id)) return@post call.respond(HttpStatusCode.Forbidden)
+                call.respond(HttpStatusCode.Created, participantService.create(id, call.receive<CreateParticipantDto>()))
             }
 
             authenticate("auth-session") {
                 patch("/{id}") {
-                    try {
-                        val competitionId: UUID = call.parameters["competitionId"]
-                            ?.run(UUID::fromString)
-                            ?: run { call.respond(HttpStatusCode.BadRequest); return@patch }
-
-                        val id: UUID = call.parameters["id"]
-                            ?.run(UUID::fromString)
-                            ?: run { call.respond(HttpStatusCode.BadRequest); return@patch }
-
-                        if (competitionService.isPassed(competitionId)) {
-                            call.respond(HttpStatusCode.Forbidden); return@patch
-                        }
-
-                        val participant: PatchParticipantDto = call.receive<PatchParticipantDto>()
-
-                        participantService.update(id, participant)
-                            ?.let { updatedParticipant -> call.respond(updatedParticipant) }
-                            ?: call.respond(HttpStatusCode.NoContent)
-
-                    } catch (exc: IllegalArgumentException) {
-                        call.respond(HttpStatusCode.BadRequest)
-                    }
+                    val id = call.uuid("competitionId")
+                    if (competitionService.isPassed(id)) return@patch call.respond(HttpStatusCode.Forbidden)
+                    val updated = participantService.update(id, call.uuid("id"), call.receive<PatchParticipantDto>())
+                    call.respond(updated ?: throw NotFoundException())
                 }
-            }
-
-            authenticate("auth-session") {
                 delete("/{id}") {
-                    try {
-                        val competitionId: UUID = call.parameters["competitionId"]
-                            ?.run(UUID::fromString)
-                            ?: run { call.respond(HttpStatusCode.BadRequest); return@delete }
-
-                        val id: UUID = call.parameters["id"]
-                            ?.run(UUID::fromString)
-                            ?: run { call.respond(HttpStatusCode.BadRequest); return@delete }
-
-                        if (competitionService.isPassed(competitionId)) {
-                            call.respond(HttpStatusCode.Forbidden); return@delete
-                        }
-
-                        participantService.delete(id)
-                            ?.run { call.response.status(HttpStatusCode.OK) }
-                            ?: call.respond(HttpStatusCode.NoContent)
-
-                    } catch (exc: IllegalArgumentException) {
-                        call.respond(HttpStatusCode.BadRequest)
-                    }
+                    val id = call.uuid("competitionId")
+                    if (competitionService.isPassed(id)) return@delete call.respond(HttpStatusCode.Forbidden)
+                    participantService.delete(id, call.uuid("id")) ?: throw NotFoundException()
+                    call.respond(HttpStatusCode.NoContent)
                 }
             }
 
             get("/teams") {
-                try {
-                    val competitionId: UUID = call.parameters["competitionId"]
-                        ?.run(UUID::fromString)
-                        ?: run { call.respond(HttpStatusCode.BadRequest); return@get }
-
-                    participantService.findAllByCriteria(competitionId, emptySet())
-                        .map(ParticipantDto::team).toSet()
-                        .let { teams -> call.respond(teams) }
-
-                } catch (exc: IllegalArgumentException) {
-                    call.respond(HttpStatusCode.BadRequest)
-                }
+                val id = call.uuid("competitionId")
+                competitionService.findById(id) ?: throw NotFoundException()
+                val participants = participantService.findAllByCriteria(id, emptySet())
+                call.respond(participants.map(ParticipantDto::team).toSet())
             }
         }
     }

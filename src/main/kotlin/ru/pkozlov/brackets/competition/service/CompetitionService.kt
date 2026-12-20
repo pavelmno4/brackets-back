@@ -1,5 +1,9 @@
 package ru.pkozlov.brackets.competition.service
 
+import java.time.LocalDateTime
+import java.util.*
+import ru.pkozlov.brackets.app.exception.ResourceNotFoundException
+import ru.pkozlov.brackets.app.exception.StateConflictException
 import ru.pkozlov.brackets.app.utils.suspendTransaction
 import ru.pkozlov.brackets.competition.domain.Competition
 import ru.pkozlov.brackets.competition.dto.CompetitionDto
@@ -7,9 +11,6 @@ import ru.pkozlov.brackets.competition.dto.PersistCompetitionDto
 import ru.pkozlov.brackets.competition.enumeration.Stage.*
 import ru.pkozlov.brackets.competition.mapper.asDto
 import ru.pkozlov.brackets.competition.repository.CompetitionRepository
-import ru.pkozlov.brackets.app.exception.StateConflictException
-import java.time.LocalDateTime
-import java.util.*
 
 class CompetitionService(
     private val competitionRepository: CompetitionRepository,
@@ -89,6 +90,6 @@ class CompetitionService(
     suspend fun isPassed(id: UUID): Boolean = suspendTransaction {
         competitionRepository.findById(id)
             ?.run { endDate < now().toLocalDate() }
-            ?: true
+            ?: throw ResourceNotFoundException()
     }
 }

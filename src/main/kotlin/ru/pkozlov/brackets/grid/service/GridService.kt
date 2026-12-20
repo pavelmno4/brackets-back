@@ -1,18 +1,20 @@
 package ru.pkozlov.brackets.grid.service
 
-import ru.pkozlov.brackets.competition.repository.CompetitionRepository
-import ru.pkozlov.brackets.participant.mapper.asDto
-import ru.pkozlov.brackets.participant.repository.ParticipantRepository
+import java.util.*
 import ru.pkozlov.brackets.app.dto.AgeCategory
 import ru.pkozlov.brackets.app.dto.WeightCategory
 import ru.pkozlov.brackets.app.enumeration.Gender
+import ru.pkozlov.brackets.app.exception.InvalidInputException
+import ru.pkozlov.brackets.app.exception.ResourceNotFoundException
 import ru.pkozlov.brackets.app.utils.suspendTransaction
+import ru.pkozlov.brackets.competition.repository.CompetitionRepository
 import ru.pkozlov.brackets.grid.domain.Grid
 import ru.pkozlov.brackets.grid.dto.*
 import ru.pkozlov.brackets.grid.mapper.asDto
 import ru.pkozlov.brackets.grid.repository.GridRepository
 import ru.pkozlov.brackets.participant.dto.criteria.Criteria
-import java.util.*
+import ru.pkozlov.brackets.participant.mapper.asDto
+import ru.pkozlov.brackets.participant.repository.ParticipantRepository
 
 class GridService(
     private val gridRepository: GridRepository,
@@ -23,12 +25,14 @@ class GridService(
         competitionId: UUID,
         criteria: Set<Criteria<*>>
     ): List<GridDto> = suspendTransaction {
-        competitionRepository.lockById(competitionId) ?: return@suspendTransaction emptyList()
+        competitionRepository.lockById(competitionId) ?: throw ResourceNotFoundException()
         val categories = participantRepository.findAllByCriteria(competitionId, criteria)
             .filter { it.weight != null }
             .map { it.asDto() }
             .groupBy { Triple(it.gender, it.ageCategory, it.weightCategory) }
             .mapValues { (_, participants) -> DendrogramComponent.createAndFill(participants) }
+
+        if (categories.isEmpty()) throw InvalidInputException("No weighed participants in selected categories")
 
         gridRepository.deleteByCriteria(competitionId, criteria)
         participantRepository.deleteAllByCriteriaAndWeightNull(competitionId, criteria)
@@ -62,8 +66,9 @@ class GridService(
             .map(Grid::asDto)
     }
 
-    suspend fun setWinnerForNode(gridId: UUID, nodeId: UUID, winnerNodeId: UUID): GridDto? = suspendTransaction {
+    suspend fun setWinnerForNode(competitionId: UUID, gridId: UUID, nodeId: UUID, winnerNodeId: UUID): GridDto? = suspendTransaction {
         gridRepository.update(gridId) { grid ->
+            if (grid.competitionId != competitionId) throw ResourceNotFoundException()
             grid.replaceResults(grid.dendrogram.selectWinner(nodeId, winnerNodeId))
         }?.asDto()
     }
@@ -76,8 +81,9 @@ class GridService(
         thirdPlaceParticipantId = null
     }
 
-    suspend fun patchMedalists(gridId: UUID, patchMedalists: PatchGridMedalistsDto): GridDto? = suspendTransaction {
+    suspend fun patchMedalists(competitionId: UUID, gridId: UUID, patchMedalists: PatchGridMedalistsDto): GridDto? = suspendTransaction {
         gridRepository.update(gridId) { grid ->
+            if (grid.competitionId != competitionId) throw ResourceNotFoundException()
             grid.dendrogram.validateMedalists(listOfNotNull(
                 patchMedalists.firstPlaceParticipantId,
                 patchMedalists.secondPlaceParticipantId,
@@ -89,8 +95,9 @@ class GridService(
         }?.asDto()
     }
 
-    suspend fun swapNodes(gridId: UUID, swapNodes: PatchGridSwapNodesDto): GridDto? = suspendTransaction {
+    suspend fun swapNodes(competitionId: UUID, gridId: UUID, swapNodes: PatchGridSwapNodesDto): GridDto? = suspendTransaction {
         gridRepository.update(gridId) { grid ->
+            if (grid.competitionId != competitionId) throw ResourceNotFoundException()
             grid.replaceResults(grid.dendrogram.swap(swapNodes.firstNodeId, swapNodes.secondNodeId))
         }?.asDto()
     }

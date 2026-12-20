@@ -1,6 +1,11 @@
 package ru.pkozlov.brackets.grid
 
+import io.ktor.client.request.*
+import io.ktor.http.*
 import io.ktor.server.testing.*
+import java.time.LocalDate
+import java.util.UUID
+import kotlin.test.*
 import org.jetbrains.exposed.sql.transactions.transaction
 import ru.pkozlov.brackets.app.dto.AgeCategory
 import ru.pkozlov.brackets.app.dto.WeightCategory
@@ -21,9 +26,6 @@ import ru.pkozlov.brackets.participant.domain.Team
 import ru.pkozlov.brackets.participant.dto.ParticipantDto
 import ru.pkozlov.brackets.participant.dto.criteria.WeightCategoryCriteria
 import ru.pkozlov.brackets.participant.repository.ParticipantRepositoryImpl
-import java.time.LocalDate
-import java.util.UUID
-import kotlin.test.*
 
 class GenerationTest {
     private val competition = UUID.fromString("eff81db2-e3f5-47eb-bdd8-827ed5dfb322")
@@ -104,7 +106,7 @@ class GenerationTest {
         assertFalse(before.any { it.id == fresh.id })
         val match = fresh.dendrogram.single()
         val winner = requireNotNull(match.left)
-        service.setWinnerForNode(fresh.id, match.id, winner.id)
+        service.setWinnerForNode(competition, fresh.id, match.id, winner.id)
         val saved = service.findBy(competition, null, null, category).single()
         assertEquals(winner.participant, saved.dendrogram.single().participant)
     }
@@ -122,17 +124,39 @@ class GenerationTest {
         val first = requireNotNull(left.participant).id
         val second = requireNotNull(right.participant).id
         val medals = PatchGridMedalistsDto(first, second, null)
-        service.setWinnerForNode(grid.id, match.id, left.id)
-        service.patchMedalists(grid.id, medals)
+        service.setWinnerForNode(competition, grid.id, match.id, left.id)
+        service.patchMedalists(competition, grid.id, medals)
         for (invalid in listOf(first, UUID.randomUUID())) {
             assertFailsWith<InvalidInputException> {
-                service.patchMedalists(grid.id, medals.copy(secondPlaceParticipantId = invalid))
+                service.patchMedalists(competition, grid.id, medals.copy(secondPlaceParticipantId = invalid))
             }
         }
-        assertEquals(first, service.setWinnerForNode(grid.id, match.id, left.id)?.firstPlaceParticipantId)
-        val corrected = requireNotNull(service.setWinnerForNode(grid.id, match.id, right.id))
+        assertEquals(first, service.setWinnerForNode(competition, grid.id, match.id, left.id)?.firstPlaceParticipantId)
+        val corrected = requireNotNull(service.setWinnerForNode(competition, grid.id, match.id, right.id))
         assertNull(corrected.firstPlaceParticipantId)
         assertNull(corrected.secondPlaceParticipantId)
+    }
+
+    @Test
+    fun `single generation without weight and mismatched grid paths preserve data`() = testApplication {
+        initPlugins()
+        startApplication()
+        seed()
+        val before = service().generateByCriteria(competition, emptySet())
+        val response = client.post("/competitions/$competition/grids/single") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"gender":"MALE","ageCategory":"2012-2011"}""")
+        }
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        val grid = before.first()
+        val match = grid.dendrogram.single()
+        val wrongPath = "/competitions/${UUID.randomUUID()}/grids/${grid.id}/nodes/${match.id}/winner"
+        val patch = client.patch(wrongPath) {
+            contentType(ContentType.Application.Json)
+            setBody("""{"winnerNodeId":"${match.left!!.id}"}""")
+        }
+        assertEquals(HttpStatusCode.NotFound, patch.status)
+        assertEquals(before.toSet(), service().findBy(competition, null, null, null).toSet())
     }
 
     @Test

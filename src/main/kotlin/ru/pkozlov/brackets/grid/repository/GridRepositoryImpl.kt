@@ -1,7 +1,7 @@
 package ru.pkozlov.brackets.grid.repository
 
-import org.jetbrains.exposed.sql.*
-import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.jdbc.*
 import ru.pkozlov.brackets.app.dto.AgeCategory
 import ru.pkozlov.brackets.app.dto.WeightCategory
 import ru.pkozlov.brackets.app.enumeration.Gender
@@ -39,7 +39,7 @@ class GridRepositoryImpl : GridRepository {
         id: UUID,
         action: (it: Grid) -> Unit
     ): Grid? =
-        Grid.findByIdAndUpdate(id, action)
+        Grid.find { GridTable.id eq id }.forUpdate().singleOrNull()?.also(action)
 
     override suspend fun deleteByCriteria(
         competitionId: UUID,

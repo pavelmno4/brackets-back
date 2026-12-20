@@ -32,7 +32,7 @@ fun Application.authRoutes() {
                 call.principal<UserSession>()
                     ?.let { principal -> userService.findUser(principal.login) }
                     ?.let { user -> call.respond(user) }
-                    ?: call.respond(HttpStatusCode.NoContent)
+                    ?: call.respond(HttpStatusCode.Unauthorized)
             }
         }
     }

@@ -2,8 +2,8 @@ package ru.pkozlov.brackets.app.plugins
 
 import io.ktor.server.application.*
 import org.flywaydb.core.Flyway
-import org.jetbrains.exposed.sql.SchemaUtils
-import org.jetbrains.exposed.sql.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.jetbrains.exposed.v1.migration.jdbc.MigrationUtils
 import org.koin.ktor.ext.inject
 import ru.pkozlov.brackets.app.config.DatabaseConfig
 import ru.pkozlov.brackets.app.exception.SchemaValidationException
@@ -23,7 +23,7 @@ fun Application.configureDatabaseMigration() {
         .migrate()
 
     transaction {
-        SchemaUtils.statementsRequiredToActualizeScheme(
+        MigrationUtils.statementsRequiredForDatabaseMigration(
             CompetitionTable,
             ParticipantTable,
             TeamTable,

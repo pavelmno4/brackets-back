@@ -17,6 +17,7 @@ fun Application.module() {
     }
     configureAuthentication()
     configureSerialization()
+    configureErrors()
     configureDatabase()
     configureDatabaseMigration()
     configureRouting()

@@ -5,7 +5,6 @@ import io.ktor.server.application.*
 import io.ktor.server.auth.*
 import io.ktor.server.response.*
 import io.ktor.server.sessions.*
-import io.ktor.util.*
 import org.koin.ktor.ext.inject
 import ru.pkozlov.brackets.app.config.AuthConfig
 import ru.pkozlov.brackets.auth.dto.UserSession
@@ -40,7 +39,7 @@ fun Application.configureAuthentication() {
             cookie.path = "/"
             cookie.maxAgeInSeconds = ONE_DAY_IN_SECONDS
 
-            transform(SessionTransportTransformerMessageAuthentication(hex(authConfig.signKey)))
+            transform(SessionTransportTransformerMessageAuthentication(authConfig.signKey.hexToByteArray()))
         }
     }
 }

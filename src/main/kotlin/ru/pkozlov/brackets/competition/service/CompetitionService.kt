@@ -41,8 +41,8 @@ class CompetitionService(
             competition.address = updatedCompetition.address
             competition.imagePath = updatedCompetition.imagePath
             competition.categories = updatedCompetition.categories
-            competition.chiefSecretary = competition.chiefSecretary
-            competition.chiefJudge = competition.chiefJudge
+            competition.chiefSecretary = updatedCompetition.chiefSecretary
+            competition.chiefJudge = updatedCompetition.chiefJudge
             competition.updatedAt = now()
         }?.asDto()
     }

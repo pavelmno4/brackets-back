@@ -7,13 +7,12 @@ import ru.pkozlov.brackets.competition.dto.PersistCompetitionDto
 import ru.pkozlov.brackets.competition.enumeration.Stage.*
 import ru.pkozlov.brackets.competition.mapper.asDto
 import ru.pkozlov.brackets.competition.repository.CompetitionRepository
-import ru.pkozlov.brackets.participant.service.ParticipantService
+import ru.pkozlov.brackets.app.exception.StateConflictException
 import java.time.LocalDateTime
 import java.util.*
 
 class CompetitionService(
     private val competitionRepository: CompetitionRepository,
-    private val participantService: ParticipantService,
     private val now: () -> LocalDateTime
 ) {
     suspend fun create(competition: PersistCompetitionDto): CompetitionDto = suspendTransaction {
@@ -57,6 +56,7 @@ class CompetitionService(
     suspend fun startCompetition(id: UUID): CompetitionDto? =
         suspendTransaction {
             competitionRepository.update(id) { competition ->
+                if (competition.stage != REGISTRATION) throw StateConflictException("Expected REGISTRATION stage")
                 competition.stage = RUNNING
                 competition.updatedAt = now()
             }?.asDto()
@@ -64,6 +64,7 @@ class CompetitionService(
 
     suspend fun completeCompetition(id: UUID): CompetitionDto? = suspendTransaction {
         competitionRepository.update(id) { competition ->
+            if (competition.stage != RUNNING) throw StateConflictException("Expected RUNNING stage")
             competition.stage = COMPLETED
             competition.updatedAt = now()
         }?.asDto()

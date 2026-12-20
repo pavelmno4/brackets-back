@@ -39,7 +39,7 @@ class GridRepositoryImpl : GridRepository {
         id: UUID,
         action: (it: Grid) -> Unit
     ): Grid? =
-        Grid.findByIdAndUpdate(id, action)
+        Grid.find { GridTable.id eq id }.forUpdate().singleOrNull()?.also(action)
 
     override suspend fun deleteByCriteria(
         competitionId: UUID,

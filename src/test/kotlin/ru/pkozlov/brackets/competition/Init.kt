@@ -10,6 +10,7 @@ import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.koin.dsl.module
 import org.koin.ktor.plugin.Koin
+import ru.pkozlov.brackets.app.plugins.configureErrors
 import ru.pkozlov.brackets.app.plugins.configureSerialization
 import ru.pkozlov.brackets.competition.di.competitionModule
 import ru.pkozlov.brackets.competition.domain.*
@@ -54,6 +55,7 @@ fun ApplicationTestBuilder.initPlugins() {
             }
         }
         configureSerialization()
+        configureErrors()
         competitionRoutes()
     }
 }

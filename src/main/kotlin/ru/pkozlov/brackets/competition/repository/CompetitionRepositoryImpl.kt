@@ -17,6 +17,9 @@ class CompetitionRepositoryImpl : CompetitionRepository {
             .find { CompetitionTable.endDate less date and (CompetitionTable.deleted eq false) }
             .toList()
 
+    override suspend fun lockById(id: UUID): Competition? =
+        Competition.find { CompetitionTable.id eq id }.forUpdate().singleOrNull()
+
     override suspend fun findById(id: UUID): Competition? =
         Competition.findById(id)
 
@@ -25,5 +28,5 @@ class CompetitionRepositoryImpl : CompetitionRepository {
         Competition.new(init)
 
     override suspend fun update(id: UUID, action: (Competition) -> Unit): Competition? =
-        Competition.findByIdAndUpdate(id, action)
+        lockById(id)?.also(action)
 }

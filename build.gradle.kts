@@ -88,6 +88,7 @@ dependencies {
     implementation("ch.qos.logback:logback-classic:$logback_version")
 
     /** Tests */
+    testImplementation("com.h2database:h2:2.2.224")
     testImplementation("io.insert-koin:koin-test:$koin_version")
     testImplementation("io.insert-koin:koin-test-junit4:$koin_version")
     testImplementation("io.ktor:ktor-server-test-host")

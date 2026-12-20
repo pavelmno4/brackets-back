@@ -2,44 +2,62 @@ package ru.pkozlov.brackets.competition
 
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.serialization.kotlinx.json.*
+import io.ktor.server.application.*
+import io.ktor.server.auth.*
 import io.ktor.server.config.*
 import io.ktor.server.testing.*
-import org.koin.core.KoinApplication
+import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.transactions.transaction
 import org.koin.dsl.module
-import ru.pkozlov.brackets.app.config.AuthConfig
-import ru.pkozlov.brackets.app.plugins.configureAuthentication
-import ru.pkozlov.brackets.app.plugins.configureRouting
+import org.koin.ktor.plugin.Koin
 import ru.pkozlov.brackets.app.plugins.configureSerialization
-import ru.pkozlov.brackets.competition.repository.CompetitionRepository
-import ru.pkozlov.brackets.competition.service.CompetitionService
+import ru.pkozlov.brackets.competition.di.competitionModule
+import ru.pkozlov.brackets.competition.domain.*
+import ru.pkozlov.brackets.competition.dto.category.CategoriesByGender
+import ru.pkozlov.brackets.competition.enumeration.Stage
+import ru.pkozlov.brackets.competition.routing.competitionRoutes
+import ru.pkozlov.brackets.participant.di.participantModule
 import java.time.LocalDateTime
+import java.util.UUID
 
-fun KoinApplication.initKoinModules() {
-    modules(
-        module {
-            single<CompetitionRepository> { FakeCompetitionRepository() }
-            single<CompetitionService> { CompetitionService(get(), get()) }
-            single<AuthConfig> { AuthConfig(signKey = "5848aeb496a92c233038e439cb5f91c2") }
-            single<() -> LocalDateTime> { { LocalDateTime.now() } }
-        }
-    )
-}
+private val now = LocalDateTime.parse("2024-09-15T12:15:00")
 
 fun ApplicationTestBuilder.initPlugins() {
+    environment { config = MapApplicationConfig() }
     application {
-        configureAuthentication()
+        val db = Database.connect("jdbc:h2:mem:${UUID.randomUUID()};MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
+        transaction(db) {
+            SchemaUtils.create(CompetitionTable)
+            listOf(17, 5, 24).forEachIndexed { index, day ->
+                Competition.new(UUID.fromString("eff81db2-e3f5-47eb-bdd8-827ed5dfb32${index + 2}")) {
+                    title = "Турнир номер ${index + 1}"
+                    startDate = now.toLocalDate().withDayOfMonth(day)
+                    endDate = startDate
+                    address = "Москва"
+                    imagePath = "/image"
+                    categories = CategoriesByGender(emptyList(), emptyList())
+                    deleted = index == 2
+                    stage = Stage.REGISTRATION
+                    createdAt = now
+                    updatedAt = now
+                }
+            }
+        }
+        install(Koin) {
+            modules(competitionModule, participantModule, module {
+                single<() -> LocalDateTime> { { now } }
+            })
+        }
+        install(Authentication) {
+            provider("auth-session") {
+                authenticate { it.principal(UserIdPrincipal("test")) }
+            }
+        }
         configureSerialization()
-        configureRouting()
-    }
-
-    environment {
-        config = MapApplicationConfig()
+        competitionRoutes()
     }
 }
 
-fun ApplicationTestBuilder.initClient() =
-    createClient {
-        install(ContentNegotiation) {
-            json()
-        }
-    }
+fun ApplicationTestBuilder.initClient() = createClient {
+    install(ContentNegotiation) { json() }
+}

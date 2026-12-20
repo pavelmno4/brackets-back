@@ -1,5 +1,6 @@
 package ru.pkozlov.brackets.participant.service
 
+import java.util.*
 import ru.pkozlov.brackets.app.utils.suspendTransaction
 import ru.pkozlov.brackets.participant.domain.Participant
 import ru.pkozlov.brackets.participant.dto.CreateParticipantDto
@@ -8,7 +9,6 @@ import ru.pkozlov.brackets.participant.dto.PatchParticipantDto
 import ru.pkozlov.brackets.participant.dto.criteria.Criteria
 import ru.pkozlov.brackets.participant.mapper.asDto
 import ru.pkozlov.brackets.participant.repository.ParticipantRepository
-import java.util.*
 
 class ParticipantService(
     private val participantRepository: ParticipantRepository,
@@ -34,8 +34,9 @@ class ParticipantService(
         }
 
 
-    suspend fun update(id: UUID, updatedParticipant: PatchParticipantDto): ParticipantDto? =
+    suspend fun update(competitionId: UUID, id: UUID, updatedParticipant: PatchParticipantDto): ParticipantDto? =
         suspendTransaction {
+            if (participantRepository.findById(id)?.competitionId != competitionId) return@suspendTransaction null
             val newOrExistingTeam =
                 updatedParticipant.team?.run { teamComponent.findOrCreateTeam(updatedParticipant.team) }
             participantRepository.update(id) { participant ->
@@ -55,8 +56,9 @@ class ParticipantService(
         }
 
 
-    suspend fun delete(id: UUID): Unit? =
+    suspend fun delete(competitionId: UUID, id: UUID): Unit? =
         suspendTransaction {
+            if (participantRepository.findById(id)?.competitionId != competitionId) return@suspendTransaction null
             participantRepository.delete(id)
         }
 

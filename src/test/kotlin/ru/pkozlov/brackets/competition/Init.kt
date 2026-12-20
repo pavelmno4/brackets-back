@@ -6,6 +6,8 @@ import io.ktor.server.application.*
 import io.ktor.server.auth.*
 import io.ktor.server.config.*
 import io.ktor.server.testing.*
+import java.time.LocalDateTime
+import java.util.UUID
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.koin.dsl.module
@@ -17,20 +19,24 @@ import ru.pkozlov.brackets.competition.domain.*
 import ru.pkozlov.brackets.competition.dto.category.CategoriesByGender
 import ru.pkozlov.brackets.competition.enumeration.Stage
 import ru.pkozlov.brackets.competition.routing.competitionRoutes
-import ru.pkozlov.brackets.participant.di.participantModule
-import ru.pkozlov.brackets.grid.domain.GridTable
 import ru.pkozlov.brackets.grid.di.gridModule
+import ru.pkozlov.brackets.grid.domain.GridTable
 import ru.pkozlov.brackets.grid.routing.gridRoutes
-import java.time.LocalDateTime
-import java.util.UUID
+import ru.pkozlov.brackets.participant.di.participantModule
+import ru.pkozlov.brackets.participant.routing.participantRoutes
+
+// Exposed worker threads share the same database. Reset its schema before each test.
+private val testDatabase by lazy {
+    Database.connect("jdbc:h2:mem:${UUID.randomUUID()};MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
+}
 
 private val now = LocalDateTime.parse("2024-09-15T12:15:00")
 
 fun ApplicationTestBuilder.initPlugins() {
     environment { config = MapApplicationConfig() }
     application {
-        val db = Database.connect("jdbc:h2:mem:${UUID.randomUUID()};MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
-        transaction(db) {
+        transaction(testDatabase) {
+            exec("DROP ALL OBJECTS")
             SchemaUtils.create(CompetitionTable, GridTable)
             listOf(17, 5, 24).forEachIndexed { index, day ->
                 Competition.new(UUID.fromString("eff81db2-e3f5-47eb-bdd8-827ed5dfb32${index + 2}")) {
@@ -61,6 +67,7 @@ fun ApplicationTestBuilder.initPlugins() {
         configureErrors()
         competitionRoutes()
         gridRoutes()
+        participantRoutes()
     }
 }
 

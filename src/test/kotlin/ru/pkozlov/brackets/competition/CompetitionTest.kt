@@ -4,16 +4,16 @@ import io.ktor.client.call.*
 import io.ktor.client.request.*
 import io.ktor.http.*
 import io.ktor.server.testing.*
-import ru.pkozlov.brackets.app.dto.AgeCategory
-import ru.pkozlov.brackets.app.dto.WeightCategory
-import ru.pkozlov.brackets.competition.dto.category.CategoriesByGender
-import ru.pkozlov.brackets.competition.dto.category.Category
-import ru.pkozlov.brackets.competition.dto.CompetitionDto
-import ru.pkozlov.brackets.competition.dto.PersistCompetitionDto
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import ru.pkozlov.brackets.app.dto.AgeCategory
+import ru.pkozlov.brackets.app.dto.WeightCategory
+import ru.pkozlov.brackets.competition.dto.CompetitionDto
+import ru.pkozlov.brackets.competition.dto.PersistCompetitionDto
+import ru.pkozlov.brackets.competition.dto.category.CategoriesByGender
+import ru.pkozlov.brackets.competition.dto.category.Category
 
 class CompetitionTest {
     @Test
@@ -72,7 +72,7 @@ class CompetitionTest {
 
         val response = client.get("/competitions/eff81db2-e3f5-47eb-bdd8-827ed5dfb325")
 
-        assertEquals(HttpStatusCode.NoContent, response.status)
+        assertEquals(HttpStatusCode.NotFound, response.status)
     }
 
     @Test
@@ -106,7 +106,7 @@ class CompetitionTest {
         }
         val result = response.body<CompetitionDto>()
 
-        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(HttpStatusCode.Created, response.status)
 
         val expectedCompetitionTitle = "Турнир номер 3"
         val actualCompetitionTitle = result.title
@@ -188,7 +188,7 @@ class CompetitionTest {
             )
         }
 
-        assertEquals(HttpStatusCode.NoContent, response.status)
+        assertEquals(HttpStatusCode.NotFound, response.status)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package ru.pkozlov.brackets.auth.repository
 
+import org.jetbrains.exposed.v1.core.eq
 import ru.pkozlov.brackets.app.utils.suspendTransaction
 import ru.pkozlov.brackets.auth.domain.User
 import ru.pkozlov.brackets.auth.domain.UserTable

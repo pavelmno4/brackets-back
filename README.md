@@ -9,7 +9,22 @@ This app helps you to:
 This is the backend part of the Brackets app.
 To view the frontend, visit the [brackets-front](https://github.com/pavelmno4/brackets-front) repository.
 
-To set up the environment and start the app:
+### Java runtime
+
+Build and run with JDK 25 LTS, at least Temurin 25.0.5.1+2 or the equivalent
+vendor patch for [CVE-2026-114938](https://adoptium.net/en-GB/news/2026/11/eclipse-temurin-8u514-110331-170211-210131-25051-27011-available).
+The Gradle toolchain selects the Java major version. Use the patched JDK for
+the Gradle JVM in your IDE and for local launches.
+
+With SDKMAN, run `sdk env install` if needed, then `sdk env` in the project
+directory. Otherwise set `JAVA_HOME` and update `PATH`. Verify with
+`./gradlew --version` and run `./gradlew check installDist`.
+
+Jib uses a pinned Temurin JRE image for Linux amd64 and arm64. Update the
+tag and manifest digest together when applying future JRE patches.
+Existing deployments need to be rebuilt and restarted with the new runtime.
+
+### Environment
 
 | variable           | type   | required |
 |--------------------|--------|----------|

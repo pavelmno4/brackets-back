@@ -6,10 +6,9 @@ import io.ktor.server.application.*
 import io.ktor.server.auth.*
 import io.ktor.server.config.*
 import io.ktor.server.testing.*
-import java.time.LocalDateTime
-import java.util.UUID
-import org.jetbrains.exposed.sql.*
-import org.jetbrains.exposed.sql.transactions.transaction
+import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.jdbc.*
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.dsl.module
 import org.koin.ktor.plugin.Koin
 import ru.pkozlov.brackets.app.plugins.configureErrors
@@ -24,6 +23,8 @@ import ru.pkozlov.brackets.grid.domain.GridTable
 import ru.pkozlov.brackets.grid.routing.gridRoutes
 import ru.pkozlov.brackets.participant.di.participantModule
 import ru.pkozlov.brackets.participant.routing.participantRoutes
+import java.time.LocalDateTime
+import java.util.UUID
 
 // Exposed worker threads share the same database. Reset its schema before each test.
 private val testDatabase by lazy {

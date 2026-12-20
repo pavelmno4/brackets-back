@@ -1,6 +1,9 @@
 package ru.pkozlov.brackets.competition.repository
 
-import org.jetbrains.exposed.sql.and
+import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.less
 import ru.pkozlov.brackets.competition.domain.Competition
 import ru.pkozlov.brackets.competition.domain.CompetitionTable
 import java.time.LocalDate

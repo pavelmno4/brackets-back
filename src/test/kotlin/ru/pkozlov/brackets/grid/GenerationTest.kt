@@ -3,10 +3,8 @@ package ru.pkozlov.brackets.grid
 import io.ktor.client.request.*
 import io.ktor.http.*
 import io.ktor.server.testing.*
-import java.time.LocalDate
-import java.util.UUID
 import kotlin.test.*
-import org.jetbrains.exposed.sql.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import ru.pkozlov.brackets.app.dto.AgeCategory
 import ru.pkozlov.brackets.app.dto.WeightCategory
 import ru.pkozlov.brackets.app.enumeration.Gender
@@ -26,6 +24,8 @@ import ru.pkozlov.brackets.participant.domain.Team
 import ru.pkozlov.brackets.participant.dto.ParticipantDto
 import ru.pkozlov.brackets.participant.dto.criteria.WeightCategoryCriteria
 import ru.pkozlov.brackets.participant.repository.ParticipantRepositoryImpl
+import java.time.LocalDate
+import java.util.UUID
 
 class GenerationTest {
     private val competition = UUID.fromString("eff81db2-e3f5-47eb-bdd8-827ed5dfb322")

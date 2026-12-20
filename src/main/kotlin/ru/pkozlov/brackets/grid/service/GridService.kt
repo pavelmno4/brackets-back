@@ -1,45 +1,47 @@
 package ru.pkozlov.brackets.grid.service
 
-import kotlinx.coroutines.*
-import org.slf4j.Logger
-import org.slf4j.LoggerFactory
+import ru.pkozlov.brackets.competition.repository.CompetitionRepository
+import ru.pkozlov.brackets.participant.mapper.asDto
+import ru.pkozlov.brackets.participant.repository.ParticipantRepository
 import ru.pkozlov.brackets.app.dto.AgeCategory
 import ru.pkozlov.brackets.app.dto.WeightCategory
 import ru.pkozlov.brackets.app.enumeration.Gender
-import ru.pkozlov.brackets.app.utils.bfs
 import ru.pkozlov.brackets.app.utils.suspendTransaction
 import ru.pkozlov.brackets.grid.domain.Grid
 import ru.pkozlov.brackets.grid.dto.*
 import ru.pkozlov.brackets.grid.mapper.asDto
 import ru.pkozlov.brackets.grid.repository.GridRepository
-import ru.pkozlov.brackets.participant.dto.ParticipantDto
 import ru.pkozlov.brackets.participant.dto.criteria.Criteria
-import ru.pkozlov.brackets.participant.service.ParticipantService
 import java.util.*
 
 class GridService(
     private val gridRepository: GridRepository,
-    private val participantService: ParticipantService
+    private val participantRepository: ParticipantRepository,
+    private val competitionRepository: CompetitionRepository
 ) {
-    private val logger: Logger = LoggerFactory.getLogger(GridService::class.java)
-
     suspend fun generateByCriteria(
         competitionId: UUID,
         criteria: Set<Criteria<*>>
     ): List<GridDto> = suspendTransaction {
-        participantService.deleteAllByCriteriaAndWeightNull(competitionId, criteria)
-        val categories: Map<Triple<Gender, AgeCategory, WeightCategory>, List<ParticipantDto>> =
-            participantService
-                .findAllByCriteria(
-                    competitionId = competitionId,
-                    criteria = criteria
-                )
-                .filter { participant -> participant.weight != null }
-                .groupBy { Triple(it.gender, it.ageCategory, it.weightCategory) }
+        competitionRepository.lockById(competitionId) ?: return@suspendTransaction emptyList()
+        val categories = participantRepository.findAllByCriteria(competitionId, criteria)
+            .filter { it.weight != null }
+            .map { it.asDto() }
+            .groupBy { Triple(it.gender, it.ageCategory, it.weightCategory) }
+            .mapValues { (_, participants) -> DendrogramComponent.createAndFill(participants) }
 
         gridRepository.deleteByCriteria(competitionId, criteria)
-
-        generate(competitionId, categories)
+        participantRepository.deleteAllByCriteriaAndWeightNull(competitionId, criteria)
+        categories.map { (category, nodes) ->
+            gridRepository.create {
+                this.competitionId = competitionId
+                gender = category.first
+                ageCategory = category.second
+                weightCategory = category.third
+                dendrogram = nodes
+                show = false
+            }.asDto()
+        }
     }
 
     suspend fun patchGridsVisibility(
@@ -62,35 +64,25 @@ class GridService(
 
     suspend fun setWinnerForNode(gridId: UUID, nodeId: UUID, winnerNodeId: UUID): GridDto? = suspendTransaction {
         gridRepository.update(gridId) { grid ->
-            val updatedDendrogram = grid.dendrogram.map { root ->
-                val targetNode: Node? = root
-                    .bfs { result, node -> if (node.id == nodeId) result.add(node) }
-                    .firstOrNull()
-
-                val winner: Participant? = targetNode?.run {
-                    if (left?.id == winnerNodeId) {
-                        right?.participant = right?.participant?.copy(winner = false)
-                        left.participant = left.participant?.copy(winner = true)
-                        left.participant
-                    } else if (right?.id == winnerNodeId) {
-                        left?.participant = left?.participant?.copy(winner = false)
-                        right.participant = right.participant?.copy(winner = true)
-                        right.participant
-                    } else null
-                }
-
-                targetNode?.apply {
-                    participant = winner?.copy(winner = false)
-                }
-                root
-            }
-            grid.dendrogram = emptyList()           // for update object link
-            grid.dendrogram = updatedDendrogram
+            grid.replaceResults(grid.dendrogram.selectWinner(nodeId, winnerNodeId))
         }?.asDto()
+    }
+
+    private fun Grid.replaceResults(nodes: List<Node>) {
+        if (nodes == dendrogram) return
+        dendrogram = nodes
+        firstPlaceParticipantId = null
+        secondPlaceParticipantId = null
+        thirdPlaceParticipantId = null
     }
 
     suspend fun patchMedalists(gridId: UUID, patchMedalists: PatchGridMedalistsDto): GridDto? = suspendTransaction {
         gridRepository.update(gridId) { grid ->
+            grid.dendrogram.validateMedalists(listOfNotNull(
+                patchMedalists.firstPlaceParticipantId,
+                patchMedalists.secondPlaceParticipantId,
+                patchMedalists.thirdPlaceParticipantId
+            ))
             grid.firstPlaceParticipantId = patchMedalists.firstPlaceParticipantId
             grid.secondPlaceParticipantId = patchMedalists.secondPlaceParticipantId
             grid.thirdPlaceParticipantId = patchMedalists.thirdPlaceParticipantId
@@ -99,26 +91,7 @@ class GridService(
 
     suspend fun swapNodes(gridId: UUID, swapNodes: PatchGridSwapNodesDto): GridDto? = suspendTransaction {
         gridRepository.update(gridId) { grid ->
-            val updatedDendrogram = grid.dendrogram.map { root ->
-                val (firstNode, secondNode) = root
-                    .bfs { result, node ->
-                        if (node.id == swapNodes.firstNodeId || node.id == swapNodes.secondNodeId)
-                            result.add(node)
-                    }
-                    .run { getOrNull(0) to getOrNull(1) }
-
-                val firstNodeOriginalParticipant = firstNode?.participant
-
-                firstNode?.apply {
-                    participant = secondNode?.participant
-                }
-                secondNode?.apply {
-                    participant = firstNodeOriginalParticipant
-                }
-                root
-            }
-            grid.dendrogram = emptyList()           // for update object link
-            grid.dendrogram = updatedDendrogram
+            grid.replaceResults(grid.dendrogram.swap(swapNodes.firstNodeId, swapNodes.secondNodeId))
         }?.asDto()
     }
 
@@ -134,34 +107,5 @@ class GridService(
             ageCategory = ageCategory,
             weightCategory = weightCategory
         ).map(Grid::asDto)
-    }
-
-    private suspend fun generate(
-        competitionId: UUID,
-        categories: Map<Triple<Gender, AgeCategory, WeightCategory>, List<ParticipantDto>>
-    ): List<GridDto> = suspendTransaction {
-        val generationScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-
-        val grids: List<GridDto> = categories
-            .map { (category, participants) ->
-                generationScope.async {
-                    val (gender, ageCategory, weightCategory) = category
-
-                    suspendTransaction {
-                        gridRepository.create {
-                            this.competitionId = competitionId
-                            this.gender = gender
-                            this.ageCategory = ageCategory
-                            this.weightCategory = weightCategory
-                            this.dendrogram = DendrogramComponent.createAndFill(participants)
-                            this.show = false
-                        }.asDto()
-                    }.also { logger.info("$gender $ageCategory $weightCategory grid created") }
-                }
-            }
-            .awaitAll()
-        generationScope.cancel()
-
-        grids
     }
 }

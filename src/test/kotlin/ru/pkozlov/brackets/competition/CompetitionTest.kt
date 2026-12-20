@@ -190,4 +190,16 @@ class CompetitionTest {
 
         assertEquals(HttpStatusCode.NoContent, response.status)
     }
+
+    @Test
+    fun `competition must start before completion and cannot restart`() = testApplication {
+        initPlugins()
+        val client = initClient()
+        val url = "/competitions/eff81db2-e3f5-47eb-bdd8-827ed5dfb322"
+        assertEquals(HttpStatusCode.Conflict, client.post("$url/complete").status)
+        assertEquals(HttpStatusCode.OK, client.post("$url/start").status)
+        assertEquals(HttpStatusCode.Conflict, client.post("$url/start").status)
+        assertEquals(HttpStatusCode.OK, client.post("$url/complete").status)
+        assertEquals(HttpStatusCode.Conflict, client.post("$url/start").status)
+    }
 }

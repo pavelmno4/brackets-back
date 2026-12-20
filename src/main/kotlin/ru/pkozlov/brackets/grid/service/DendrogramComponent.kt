@@ -137,7 +137,7 @@ object DendrogramComponent {
             participantsSize <= 8 -> 8
             participantsSize <= 16 -> 16
             participantsSize <= 32 -> 32
-            else -> throw IllegalArgumentException("Count of participants is $participantsSize. Max is 32.")
+            else -> throw ru.pkozlov.brackets.app.exception.InvalidInputException("Count of participants is $participantsSize. Max is 32.")
         }
 
     private fun createGraph(dendrogramSize: Int): Pair<Node, NavigableMap<Int, Deque<Node>>> {

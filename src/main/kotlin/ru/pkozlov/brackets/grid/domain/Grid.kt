@@ -1,11 +1,12 @@
 package ru.pkozlov.brackets.grid.domain
 
-import org.jetbrains.exposed.dao.UUIDEntity
-import org.jetbrains.exposed.dao.UUIDEntityClass
-import org.jetbrains.exposed.dao.id.EntityID
-import org.jetbrains.exposed.dao.id.UUIDTable
-import org.jetbrains.exposed.sql.Column
-import org.jetbrains.exposed.sql.json.jsonb
+import org.jetbrains.exposed.v1.core.Column
+import org.jetbrains.exposed.v1.core.dao.id.EntityID
+import org.jetbrains.exposed.v1.core.dao.id.java.UUIDTable
+import org.jetbrains.exposed.v1.core.java.javaUUID
+import org.jetbrains.exposed.v1.dao.java.UUIDEntity
+import org.jetbrains.exposed.v1.dao.java.UUIDEntityClass
+import org.jetbrains.exposed.v1.json.jsonb
 import ru.pkozlov.brackets.app.dto.AgeCategory
 import ru.pkozlov.brackets.app.dto.WeightCategory
 import ru.pkozlov.brackets.app.enumeration.Gender
@@ -25,25 +26,25 @@ object GridTable : UUIDTable("grid") {
         .transform({ WeightCategory(it) }, { it.value })
         .index("grid_weight_category_idx")
     val dendrogram: Column<List<Node>> = jsonb<List<Node>>("dendrogram", json)
-    val competitionId: Column<UUID> = uuid("competition_id")
+    val competitionId: Column<UUID> = javaUUID("competition_id")
         .references(
             ref = CompetitionTable.id,
             fkName = "grid_competition_id_fk"
         )
         .index("grid_competition_id_idx")
-    val firstPlaceParticipantId: Column<UUID?> = uuid("first_place_participant_id")
+    val firstPlaceParticipantId: Column<UUID?> = javaUUID("first_place_participant_id")
         .references(
             ref = ParticipantTable.id,
             fkName = "grid_first_place_participant_id_fk"
         )
         .nullable()
-    val secondPlaceParticipantId: Column<UUID?> = uuid("second_place_participant_id")
+    val secondPlaceParticipantId: Column<UUID?> = javaUUID("second_place_participant_id")
         .references(
             ref = ParticipantTable.id,
             fkName = "grid_second_place_participant_id_fk"
         )
         .nullable()
-    val thirdPlaceParticipantId: Column<UUID?> = uuid("third_place_participant_id")
+    val thirdPlaceParticipantId: Column<UUID?> = javaUUID("third_place_participant_id")
         .references(
             ref = ParticipantTable.id,
             fkName = "grid_third_place_participant_id_fk"

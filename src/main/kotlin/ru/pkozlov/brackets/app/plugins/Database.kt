@@ -3,7 +3,7 @@ package ru.pkozlov.brackets.app.plugins
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import io.ktor.server.application.*
-import org.jetbrains.exposed.sql.Database
+import org.jetbrains.exposed.v1.jdbc.Database
 import org.koin.ktor.ext.inject
 import ru.pkozlov.brackets.app.config.DatabaseConfig
 

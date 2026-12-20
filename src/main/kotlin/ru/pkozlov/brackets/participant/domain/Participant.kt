@@ -1,11 +1,12 @@
 package ru.pkozlov.brackets.participant.domain
 
-import org.jetbrains.exposed.dao.UUIDEntity
-import org.jetbrains.exposed.dao.UUIDEntityClass
-import org.jetbrains.exposed.dao.id.EntityID
-import org.jetbrains.exposed.dao.id.UUIDTable
-import org.jetbrains.exposed.sql.Column
-import org.jetbrains.exposed.sql.javatime.date
+import org.jetbrains.exposed.v1.core.Column
+import org.jetbrains.exposed.v1.core.dao.id.EntityID
+import org.jetbrains.exposed.v1.core.dao.id.java.UUIDTable
+import org.jetbrains.exposed.v1.core.java.javaUUID
+import org.jetbrains.exposed.v1.dao.java.UUIDEntity
+import org.jetbrains.exposed.v1.dao.java.UUIDEntityClass
+import org.jetbrains.exposed.v1.javatime.date
 import ru.pkozlov.brackets.app.dto.AgeCategory
 import ru.pkozlov.brackets.app.dto.WeightCategory
 import ru.pkozlov.brackets.app.enumeration.Gender
@@ -37,7 +38,7 @@ object ParticipantTable : UUIDTable("participant") {
         fkName = "participant_team_id_fk"
     )
         .index("participant_team_id_idx")
-    val competitionId: Column<UUID> = uuid("competition_id")
+    val competitionId: Column<UUID> = javaUUID("competition_id")
         .references(
             ref = CompetitionTable.id,
             fkName = "participant_competition_id_fk"

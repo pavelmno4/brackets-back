@@ -1,8 +1,9 @@
 package ru.pkozlov.brackets.app.utils
 
 import kotlinx.coroutines.Dispatchers
-import org.jetbrains.exposed.sql.Transaction
-import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
+import kotlinx.coroutines.withContext
+import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
+import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction as jdbcTransaction
 
-suspend fun <T> suspendTransaction(block: suspend Transaction.() -> T): T =
-    newSuspendedTransaction(Dispatchers.IO, statement = block)
+suspend fun <T> suspendTransaction(block: suspend JdbcTransaction.() -> T): T =
+    withContext(Dispatchers.IO) { jdbcTransaction(statement = block) }
